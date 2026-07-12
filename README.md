@@ -24,9 +24,7 @@ Instead of relying on standard noise textures, this add-on simulates the random 
 
 ## 🚀 Installation
 
-1. Download or clone this repository.
-2. Navigate to the `addon` directory.
-3. Select all the contents *inside* the `addon` folder (including `blender_manifest.toml`, the `.py` files, and the `assets` folder) and compress them into a ZIP file (e.g., `dla_terrain.zip`).
+1. Download the addon release from my gumroad: https://bcftw6.gumroad.com/l/pkjud
 4. Open Blender and go to **Edit > Preferences > Get Extensions**.
 5. Click the **⌄** drop-down arrow in the top right and select **Install from Disk...**
 6. Select your `dla_terrain.zip` file.
