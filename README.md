@@ -16,7 +16,7 @@ non-destructive Geometry Nodes displacement pipeline.
 - Numba-accelerated DLA simulation with the required wheels bundled in the extension.
 - One-click, offline installation with no runtime dependency downloads.
 - Cancellable generation with Blender progress reporting.
-- Collision-safe creation of owned terrain, image, modifier, and node-group data.
+- Collision-safe creation of owned terrain, image, material, modifier, and node-group data.
 - Packed heightmaps that persist when the `.blend` file is saved and reopened.
 - Live blur, displacement, and subdivision controls through Geometry Nodes.
 

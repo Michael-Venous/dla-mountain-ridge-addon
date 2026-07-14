@@ -11,6 +11,11 @@ HEIGHTMAP_IMAGE_NAME = "DLA_Heightmap"
 PLANE_OBJECT_NAME = "DLA_Terrain"
 MODIFIER_NAME = "DLA_Displacement"
 IMAGE_NODE_NAME = "DLA_Texture_Node"
+UV_MAP_NAME = "UVMap"
+MATERIAL_NAME = "DLA_Terrain_Material"
+MATERIAL_IMAGE_NODE_NAME = "DLA_Heightmap_Texture"
+MATERIAL_SHADER_NODE_NAME = "DLA_Terrain_Shader"
+MATERIAL_OUTPUT_NODE_NAME = "DLA_Material_Output"
 
 OWNER_KEY = "dla_mountain_terrain_owner"
 OWNER_VALUE = "dla_mountain_terrain:1"
@@ -35,6 +40,31 @@ def _is_owned(data_block):
 
 def _mark_owned(data_block):
     data_block[OWNER_KEY] = OWNER_VALUE
+
+
+def _ensure_uv_map(mesh):
+    """Create the UV attribute expected by the bundled Geometry Nodes asset."""
+    if mesh.uv_layers.get(UV_MAP_NAME) is not None:
+        return
+
+    uv_layer = mesh.uv_layers.new(name=UV_MAP_NAME)
+    if not mesh.vertices or not mesh.loops:
+        return
+
+    x_values = [vertex.co.x for vertex in mesh.vertices]
+    y_values = [vertex.co.y for vertex in mesh.vertices]
+    min_x, max_x = min(x_values), max(x_values)
+    min_y, max_y = min(y_values), max(y_values)
+    width = max_x - min_x
+    height = max_y - min_y
+
+    for loop in mesh.loops:
+        coordinate = mesh.vertices[loop.vertex_index].co
+        u = (coordinate.x - min_x) / width if width else 0.0
+        v = (coordinate.y - min_y) / height if height else 0.0
+        uv_layer.data[loop.index].uv = (u, v)
+
+    mesh.update()
 
 
 def validate_node_group(node_group):
@@ -139,6 +169,7 @@ def _adopt_legacy_terrain(scene):
 def ensure_plane_object(scene, collection, size=10.0):
     plane = _owned_terrain(scene) or _adopt_legacy_terrain(scene)
     if plane is not None:
+        _ensure_uv_map(plane.data)
         return plane
 
     half_size = size / 2.0
@@ -154,6 +185,7 @@ def ensure_plane_object(scene, collection, size=10.0):
         [(0, 1, 2, 3)],
     )
     mesh.update()
+    _ensure_uv_map(mesh)
 
     plane = bpy.data.objects.new(PLANE_OBJECT_NAME, mesh)
     (collection or scene.collection).objects.link(plane)
@@ -230,6 +262,100 @@ def assign_heightmap_to_node_group(node_group, image):
     image_input = node_group.nodes[IMAGE_NODE_NAME].inputs["Image"]
     if image_input.default_value != image:
         image_input.default_value = image
+
+
+def _material_using_image(obj, image):
+    for slot_index, material in enumerate(obj.data.materials):
+        if material is None or not material.use_nodes or material.node_tree is None:
+            continue
+        if any(
+            node.bl_idname == "ShaderNodeTexImage" and node.image == image
+            for node in material.node_tree.nodes
+        ):
+            return slot_index, material
+    return None, None
+
+
+def _owned_material(obj):
+    for material in obj.data.materials:
+        if _is_owned(material):
+            return material
+    return None
+
+
+def _configure_heightmap_material(material, image):
+    material.use_nodes = True
+    node_tree = material.node_tree
+    nodes = node_tree.nodes
+    links = node_tree.links
+
+    image_node = nodes.get(MATERIAL_IMAGE_NODE_NAME)
+    if image_node is None or image_node.bl_idname != "ShaderNodeTexImage":
+        image_node = next(
+            (
+                node
+                for node in nodes
+                if node.bl_idname == "ShaderNodeTexImage" and node.image == image
+            ),
+            None,
+        )
+    if image_node is None:
+        image_node = nodes.new("ShaderNodeTexImage")
+    image_node.name = MATERIAL_IMAGE_NODE_NAME
+    image_node.label = "DLA Heightmap"
+    image_node.image = image
+    image_node.location = (-420.0, 120.0)
+
+    shader = nodes.get(MATERIAL_SHADER_NODE_NAME)
+    if shader is None or shader.bl_idname != "ShaderNodeBsdfPrincipled":
+        shader = next(
+            (node for node in nodes if node.bl_idname == "ShaderNodeBsdfPrincipled"),
+            None,
+        )
+    if shader is None:
+        shader = nodes.new("ShaderNodeBsdfPrincipled")
+    shader.name = MATERIAL_SHADER_NODE_NAME
+    shader.label = "DLA Terrain"
+    shader.location = (-120.0, 120.0)
+    shader.inputs["Roughness"].default_value = 0.65
+
+    output = nodes.get(MATERIAL_OUTPUT_NODE_NAME)
+    if output is None or output.bl_idname != "ShaderNodeOutputMaterial":
+        output = next(
+            (node for node in nodes if node.bl_idname == "ShaderNodeOutputMaterial"),
+            None,
+        )
+    if output is None:
+        output = nodes.new("ShaderNodeOutputMaterial")
+    output.name = MATERIAL_OUTPUT_NODE_NAME
+    output.location = (220.0, 120.0)
+
+    for link in tuple(shader.inputs["Base Color"].links):
+        links.remove(link)
+    for link in tuple(output.inputs["Surface"].links):
+        links.remove(link)
+    links.new(image_node.outputs["Color"], shader.inputs["Base Color"])
+    links.new(shader.outputs["BSDF"], output.inputs["Surface"])
+
+
+def assign_heightmap_to_material(obj, image):
+    """Assign or repair the add-on's preview material without replacing user work."""
+    material = _owned_material(obj)
+    if material is None:
+        slot_index, material = _material_using_image(obj, image)
+        if material is not None and material.users > 1:
+            material = material.copy()
+            obj.data.materials[slot_index] = material
+
+    if material is None:
+        if len(obj.data.materials) != 0:
+            return None
+        material = bpy.data.materials.new(MATERIAL_NAME)
+        obj.data.materials.append(material)
+
+    _mark_owned(material)
+    _configure_heightmap_material(material, image)
+    return material
 
 
 def register():

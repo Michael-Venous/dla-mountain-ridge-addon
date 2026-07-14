@@ -69,6 +69,7 @@ class GENERATE_OT_dla_terrain(Operator):
         )
         props.heightmap_image = image
         geonodes.assign_heightmap_to_node_group(node_group, image)
+        geonodes.assign_heightmap_to_material(plane, image)
 
         for selected in tuple(context.selected_objects):
             selected.select_set(False)
