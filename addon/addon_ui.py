@@ -1,14 +1,17 @@
 import bpy
 from bpy.props import BoolProperty
 from bpy.types import Panel
+
 from . import dla_core
 
+
 class VIEW3D_PT_dla_terrain(Panel):
-    """Main panel for DLA Terrain addon."""
+    """Main panel for the DLA Terrain add-on."""
+
     bl_label = "DLA Terrain"
     bl_idname = "VIEW3D_PT_dla_terrain"
-    bl_space_type = 'VIEW_3D'
-    bl_region_type = 'UI'
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
     bl_category = "DLA Terrain"
     bl_context = "objectmode"
 
@@ -16,69 +19,73 @@ class VIEW3D_PT_dla_terrain(Panel):
         layout = self.layout
         scene = context.scene
 
-        # --- DEPENDENCY WARNING UI ---
         if not dla_core.HAVE_NUMBA:
             box = layout.box()
             box.alert = True
-            box.label(text="Missing Numba Engine!", icon='ERROR')
-
-            # Print a snippet of the exact error so the user (or you) knows why it failed
-            error_snippet = dla_core.NUMBA_ERROR.split('\n')[-1][:50]
+            box.label(text="Acceleration unavailable", icon="ERROR")
+            error_snippet = dla_core.NUMBA_ERROR.split("\n")[-1][:80]
             if error_snippet:
-                box.label(text=f"Error: {error_snippet}")
-
-            box.label(text="Generations will be extremely slow.")
-            box.operator("dla.install_dependencies", text="Install Numba", icon='CONSOLE')
+                box.label(text=error_snippet)
+            box.label(text="Using the slower Python fallback")
             layout.separator()
 
-        # --- Generation Section ---
         box = layout.box()
-        box.label(text="Generation", icon='MODIFIER')
+        box.label(text="Generation", icon="MODIFIER")
 
-        col = box.column(align=True)
-        col.prop(scene.dla_properties, "resolution")
-        col.prop(scene.dla_properties, "particle_count")
-        col.prop(scene.dla_properties, "stickiness")
+        column = box.column(align=True)
+        column.prop(scene.dla_properties, "resolution")
+        column.prop(scene.dla_properties, "particle_count")
+        column.prop(scene.dla_properties, "stickiness")
+        column.separator()
+        column.operator_context = "INVOKE_DEFAULT"
+        column.operator("dla.generate_terrain", icon="PARTICLE_DATA")
 
-        col.separator()
-        col.operator("dla.generate_terrain", icon='PARTICLE_DATA')
-
-        # --- Live Tweaks Section (collapsible) ---
         box = layout.box()
         row = box.row(align=True)
-        row.prop(scene, "show_dla_advanced", icon='TRIA_DOWN' if scene.show_dla_advanced else 'TRIA_RIGHT',
-                 icon_only=True, emboss=False)
-        row.label(text="Live Tweaks (Advanced)", icon='SETTINGS')
+        row.prop(
+            scene,
+            "show_dla_advanced",
+            icon="TRIA_DOWN" if scene.show_dla_advanced else "TRIA_RIGHT",
+            icon_only=True,
+            emboss=False,
+        )
+        row.label(text="Live Tweaks (Advanced)", icon="SETTINGS")
 
         if scene.show_dla_advanced:
-            col = box.column(align=True)
-            col.label(text="Blur Iterations:")
-            col.prop(scene.blur_properties, "blur_iterations_1", slider=True)
-            col.prop(scene.blur_properties, "blur_iterations_2", slider=True)
-            col.prop(scene.blur_properties, "blur_iterations_3", slider=True)
-            col.prop(scene.blur_properties, "blur_iterations_4", slider=True)
+            column = box.column(align=True)
+            column.label(text="Blur Iterations:")
+            column.prop(scene.blur_properties, "blur_iterations_1", slider=True)
+            column.prop(scene.blur_properties, "blur_iterations_2", slider=True)
+            column.prop(scene.blur_properties, "blur_iterations_3", slider=True)
+            column.prop(scene.blur_properties, "blur_iterations_4", slider=True)
 
-            col.separator()
-            col.label(text="Height Multipliers:")
-            col.prop(scene.blur_properties, "height_multiplier_1", slider=True)
-            col.prop(scene.blur_properties, "height_multiplier_2", slider=True)
-            col.prop(scene.blur_properties, "height_multiplier_3", slider=True)
-            col.prop(scene.blur_properties, "height_multiplier_4", slider=True)
-            col.prop(scene.blur_properties, "final_multiplier", slider=True)
-            
-            col.separator()
-            col.label(text="Geometry:")
-            col.prop(scene.blur_properties, "subdivision_level", slider=True)
+            column.separator()
+            column.label(text="Height Multipliers:")
+            column.prop(scene.blur_properties, "height_multiplier_1", slider=True)
+            column.prop(scene.blur_properties, "height_multiplier_2", slider=True)
+            column.prop(scene.blur_properties, "height_multiplier_3", slider=True)
+            column.prop(scene.blur_properties, "height_multiplier_4", slider=True)
+            column.prop(scene.blur_properties, "final_multiplier", slider=True)
+
+            column.separator()
+            column.label(text="Geometry:")
+            column.prop(scene.blur_properties, "subdivision_level", slider=True)
+
+
+CLASSES = (VIEW3D_PT_dla_terrain,)
+
 
 def register():
-    bpy.utils.register_class(VIEW3D_PT_dla_terrain)
-    # Register the UI-only property for collapsing the advanced section
+    for cls in CLASSES:
+        bpy.utils.register_class(cls)
     bpy.types.Scene.show_dla_advanced = BoolProperty(
         name="Show Advanced",
-        description="Expand/collapse the live tweaks section",
-        default=False
+        description="Expand or collapse the live tweaks section",
+        default=False,
     )
 
+
 def unregister():
-    bpy.utils.unregister_class(VIEW3D_PT_dla_terrain)
     del bpy.types.Scene.show_dla_advanced
+    for cls in reversed(CLASSES):
+        bpy.utils.unregister_class(cls)
