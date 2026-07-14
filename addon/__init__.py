@@ -7,6 +7,8 @@ if modules_path not in sys.path:
     sys.path.insert(0, modules_path)
     site.addsitedir(modules_path)
 
+__version__ = "1.0.0"
+
 from . import addon_ui, properties, operators, geonodes, image_utils, dla_core
 
 def register():
