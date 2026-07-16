@@ -1,6 +1,6 @@
 # DLA Mountain Terrain Generator for Blender
 
-A Blender 5.1+ extension that generates fractal mountain ridges with a
+A Blender 5.2 LTS extension that generates fractal mountain ridges with a
 Diffusion-Limited Aggregation (DLA) simulation, a packed heightmap, and a
 non-destructive Geometry Nodes displacement pipeline.
 
@@ -13,7 +13,7 @@ non-destructive Geometry Nodes displacement pipeline.
 
 ## Features
 
-- Numba-accelerated DLA simulation with the required wheels bundled in the extension.
+- Numba-accelerated DLA with distance-field jumps and bundled runtime wheels.
 - One-click, offline installation with no runtime dependency downloads.
 - Cancellable generation with Blender progress reporting.
 - Collision-safe creation of owned terrain, image, material, modifier, and node-group data.
@@ -22,10 +22,10 @@ non-destructive Geometry Nodes displacement pipeline.
 
 ## Requirements
 
-- Blender 5.1 or newer.
-- Accelerated wheels are bundled for Blender's Python 3.13 on Linux x64,
+- Official Blender 5.2 LTS from blender.org.
+- Accelerated Python 3.13 wheels are bundled for Linux x64,
   Linux ARM64, Windows x64, and Apple Silicon macOS.
-- Unsupported Python/platform combinations remain functional through the slower
+- Distribution-rebuilt Blender variants with different Python or NumPy versions may use the slower
   Python fallback and display an acceleration warning.
 
 ## Installation
@@ -57,7 +57,7 @@ blender --command extension validate addon
 blender --command extension build --source-dir addon --output-dir dist
 ```
 
-Run the Blender 5.1 smoke and persistence checks:
+Run the Blender 5.2 smoke and persistence checks:
 
 ```bash
 blender --background --factory-startup --python tests/blender_smoke.py -- "$PWD" /tmp/dla_smoke.blend

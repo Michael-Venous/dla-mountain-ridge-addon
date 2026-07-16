@@ -42,6 +42,15 @@ def _mark_owned(data_block):
     data_block[OWNER_KEY] = OWNER_VALUE
 
 
+def is_owned_modifier(modifier):
+    """Return whether a Geometry Nodes modifier belongs to this add-on."""
+    return (
+        modifier is not None
+        and modifier.type == "NODES"
+        and _is_owned(modifier.node_group)
+    )
+
+
 def _ensure_uv_map(mesh):
     """Create the UV attribute expected by the bundled Geometry Nodes asset."""
     if mesh.uv_layers.get(UV_MAP_NAME) is not None:
@@ -121,14 +130,39 @@ def _valid_scene_object(scene, obj):
     return obj is not None and scene.objects.get(obj.name) == obj
 
 
-def _owned_terrain(scene):
+def is_owned_terrain(obj):
+    return obj is not None and obj.type == "MESH" and _is_owned(obj)
+
+
+def selected_terrain(context):
+    """Return the explicitly selected owned DLA terrain, if there is one."""
+    if context is None:
+        return None
+
+    active_object = getattr(context, "active_object", None)
+    if is_owned_terrain(active_object):
+        return active_object
+
+    for selected in getattr(context, "selected_objects", ()):
+        if is_owned_terrain(selected):
+            return selected
+    return None
+
+
+def _owned_terrain(scene, context=None):
     props = scene.dla_properties
+
+    selected = selected_terrain(context)
+    if selected is not None and _valid_scene_object(scene, selected):
+        props.terrain_object = selected
+        return selected
+
     obj = props.terrain_object
-    if _valid_scene_object(scene, obj) and _is_owned(obj) and obj.type == "MESH":
+    if _valid_scene_object(scene, obj) and is_owned_terrain(obj):
         return obj
 
     for candidate in scene.objects:
-        if _is_owned(candidate) and candidate.type == "MESH":
+        if is_owned_terrain(candidate):
             props.terrain_object = candidate
             return candidate
 
@@ -160,7 +194,6 @@ def _adopt_legacy_terrain(scene):
         return None
 
     _mark_owned(obj)
-    _mark_owned(modifier)
     _mark_owned(modifier.node_group)
     scene.dla_properties.terrain_object = obj
     return obj
@@ -195,9 +228,34 @@ def ensure_plane_object(scene, collection, size=10.0):
     return plane
 
 
+def create_plane_object(scene, collection, size=10.0):
+    """Create a new owned terrain without reusing an earlier generation."""
+    half_size = size / 2.0
+    mesh = bpy.data.meshes.new(f"{PLANE_OBJECT_NAME}_Mesh")
+    mesh.from_pydata(
+        [
+            (-half_size, -half_size, 0.0),
+            (half_size, -half_size, 0.0),
+            (half_size, half_size, 0.0),
+            (-half_size, half_size, 0.0),
+        ],
+        [],
+        [(0, 1, 2, 3)],
+    )
+    mesh.update()
+    _ensure_uv_map(mesh)
+
+    plane = bpy.data.objects.new(PLANE_OBJECT_NAME, mesh)
+    (collection or scene.collection).objects.link(plane)
+    plane.location = (0.0, 0.0, 0.0)
+    _mark_owned(plane)
+    scene.dla_properties.terrain_object = plane
+    return plane
+
+
 def _owned_modifier(obj):
     for modifier in obj.modifiers:
-        if modifier.type == "NODES" and _is_owned(modifier):
+        if is_owned_modifier(modifier):
             return modifier
     return None
 
@@ -208,7 +266,6 @@ def ensure_geonodes_modifier(obj):
         legacy = _legacy_modifier(obj)
         if legacy is not None:
             modifier = legacy
-            _mark_owned(modifier)
             _mark_owned(modifier.node_group)
 
     if modifier is not None:
@@ -220,12 +277,11 @@ def ensure_geonodes_modifier(obj):
 
     modifier = obj.modifiers.new(name=MODIFIER_NAME, type="NODES")
     modifier.node_group = _append_node_group()
-    _mark_owned(modifier)
     return modifier
 
 
-def update_modifier_inputs(scene):
-    plane = _owned_terrain(scene)
+def update_modifier_inputs(scene, context=None, terrain=None):
+    plane = terrain or _owned_terrain(scene, context=context)
     if plane is None:
         return
 
@@ -239,16 +295,34 @@ def update_modifier_inputs(scene):
         logger.error("Cannot update DLA modifier inputs: %s", exc)
         return
 
+    modifier_inputs = modifier.properties.inputs
     props = scene.blur_properties
     for socket_name, (property_name, _socket_type) in SOCKET_PROPERTIES.items():
-        modifier[identifiers[socket_name]] = getattr(props, property_name)
+        identifier = identifiers[socket_name]
+        input_property = getattr(modifier_inputs, identifier, None)
+        if input_property is None or not hasattr(input_property, "value"):
+            logger.error(
+                "Cannot update DLA modifier input '%s' (%s)",
+                socket_name,
+                identifier,
+            )
+            return
+        input_property.value = getattr(props, property_name)
     plane.update_tag()
 
 
 def ensure_terrain_setup(scene, collection=None):
     plane = ensure_plane_object(scene, collection, size=10.0)
     modifier = ensure_geonodes_modifier(plane)
-    update_modifier_inputs(scene)
+    update_modifier_inputs(scene, terrain=plane)
+    return plane, modifier, modifier.node_group
+
+
+def create_terrain_setup(scene, collection=None):
+    """Create a complete new terrain and its owned Geometry Nodes setup."""
+    plane = create_plane_object(scene, collection, size=10.0)
+    modifier = ensure_geonodes_modifier(plane)
+    update_modifier_inputs(scene, terrain=plane)
     return plane, modifier, modifier.node_group
 
 

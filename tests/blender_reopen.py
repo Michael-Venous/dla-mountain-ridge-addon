@@ -11,8 +11,8 @@ owned_images = [
     for image in bpy.data.images
     if image.get("dla_mountain_terrain_owner") == "dla_mountain_terrain:1"
 ]
-assert len(owned_images) == 1, owned_images
-heightmap = owned_images[0]
+assert len(owned_images) >= 2, owned_images
+heightmap = next(image for image in owned_images if tuple(image.size) == (128, 128))
 pixel_sum = sum(list(heightmap.pixels)[0::4])
 assert tuple(heightmap.size) == (128, 128)
 assert heightmap.packed_file is not None

@@ -7,7 +7,7 @@ from . import geonodes
 
 def on_blur_property_update(_self, context):
     if context is not None and context.scene is not None:
-        geonodes.update_modifier_inputs(context.scene)
+        geonodes.update_modifier_inputs(context.scene, context=context)
 
 
 class DLAProperties(PropertyGroup):

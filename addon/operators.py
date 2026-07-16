@@ -48,24 +48,15 @@ class GENERATE_OT_dla_terrain(Operator):
     def _commit_result(self, context, grid):
         scene = context.scene
         props = scene.dla_properties
-        plane, _modifier, node_group = geonodes.ensure_terrain_setup(
+        plane, _modifier, node_group = geonodes.create_terrain_setup(
             scene, context.collection
         )
 
-        existing_image = props.heightmap_image
-        if not image_utils.is_owned_image(existing_image):
-            assigned_image = geonodes.assigned_heightmap(node_group)
-            existing_image = (
-                assigned_image
-                if image_utils.is_owned_image(assigned_image)
-                else None
-            )
-
+        image_name = image_utils.unique_image_name(self.image_name)
         image = image_utils.create_heightmap_from_array(
-            self.image_name,
+            image_name,
             grid,
             normalize=False,
-            existing=existing_image,
         )
         props.heightmap_image = image
         geonodes.assign_heightmap_to_node_group(node_group, image)

@@ -1,7 +1,7 @@
 from . import addon_ui, geonodes, operators, properties
 
 
-__version__ = "2.0.0"
+__version__ = "2.1.1"
 
 
 def register():

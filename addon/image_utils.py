@@ -6,6 +6,18 @@ OWNER_KEY = "dla_mountain_terrain_owner"
 OWNER_VALUE = "dla_mountain_terrain:1"
 
 
+def unique_image_name(base_name):
+    """Return an unused Blender image name without disturbing prior terrain maps."""
+    base_name = base_name or "DLA_Heightmap"
+    if bpy.data.images.get(base_name) is None:
+        return base_name
+
+    suffix = 1
+    while bpy.data.images.get(f"{base_name}.{suffix:03d}") is not None:
+        suffix += 1
+    return f"{base_name}.{suffix:03d}"
+
+
 def is_owned_image(image):
     return image is not None and image.get(OWNER_KEY) == OWNER_VALUE
 

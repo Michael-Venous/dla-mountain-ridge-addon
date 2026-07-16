@@ -2,7 +2,7 @@ import bpy
 from bpy.props import BoolProperty
 from bpy.types import Panel
 
-from . import dla_core
+from . import dla_core, geonodes
 
 
 class VIEW3D_PT_dla_terrain(Panel):
@@ -32,6 +32,12 @@ class VIEW3D_PT_dla_terrain(Panel):
         box = layout.box()
         box.label(text="Generation", icon="MODIFIER")
 
+        active_terrain = geonodes.selected_terrain(context)
+        if active_terrain is not None:
+            box.label(text=f"Editing: {active_terrain.name}", icon="OBJECT_DATA")
+        else:
+            box.label(text="Select a DLA terrain to edit", icon="INFO")
+
         column = box.column(align=True)
         column.prop(scene.dla_properties, "resolution")
         column.prop(scene.dla_properties, "particle_count")
@@ -42,6 +48,7 @@ class VIEW3D_PT_dla_terrain(Panel):
 
         box = layout.box()
         row = box.row(align=True)
+        box.enabled = active_terrain is not None
         row.prop(
             scene,
             "show_dla_advanced",
